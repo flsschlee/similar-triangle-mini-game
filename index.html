@@ -1,0 +1,562 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Similar Triangles Mastery Game</title>
+  <!-- React and ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel for JSX Compilation in Browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .animation-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+    .animation-slide-up { animation: slideUp 0.3s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+
+    const CONDITIONS = [
+      "AAA",
+      "3 sides prop.",
+      "ratio of 2 sides, inc. ∠",
+      "Not Similar"
+    ];
+
+    const generateQuestion = (level) => {
+      // Common random values for base triangle
+      const a0 = Math.floor(Math.random() * 30) + 40; // 40-70
+      const a1 = Math.floor(Math.random() * 30) + 50; // 50-80
+      const a2 = 180 - a0 - a1;
+      
+      // Use a pool of valid integer side ratios
+      const sidePool = [[3,4,5], [4,5,6], [5,6,7], [5,7,9], [6,8,9], [7,8,10], [4,7,8]];
+      const baseSides = sidePool[Math.floor(Math.random() * sidePool.length)];
+      const s0 = baseSides[0], s1 = baseSides[1], s2 = baseSides[2];
+
+      const intScales = [2, 3, 4];
+      const decScales = [1.5, 2.5];
+      const k_int = intScales[Math.floor(Math.random() * intScales.length)];
+      const k_dec = decScales[Math.floor(Math.random() * decScales.length)];
+
+      let q = {
+        correctAnswer: "",
+        explanation: "",
+        t1: { vertices: [], angles: {}, sides: {} },
+        t2: { vertices: [], angles: {}, sides: {} }
+      };
+
+      // Give random distinct names to vertices to increase randomness
+      const v1 = ["A","B","C","D","E","F","G","H","K","L","M","N"].sort(() => 0.5 - Math.random()).slice(0, 3);
+      const v2 = ["P","Q","R","S","T","U","V","W","X","Y","Z"].sort(() => 0.5 - Math.random()).slice(0, 3);
+      q.t1.vertices = v1; q.t2.vertices = v2;
+
+      let A1 = [null, null, null], S1 = [null, null, null];
+      let A2 = [null, null, null], S2 = [null, null, null];
+      let rot1 = 0, rot2 = 0;
+
+      // Level Logic (0 to 9) -> Easy to Hard
+      switch(level) {
+        case 0: // Q1 (Easy): AAA - Exact same orientation
+          A1 = [a0, a1, null];
+          A2 = [a0, a1, null];
+          q.correctAnswer = "AAA";
+          q.explanation = "Two corresponding angles are equal, so the third angle must also be equal.";
+          break;
+        case 1: // Q2 (Easy): SSS - Integer scale, same orientation
+          S1 = [s0, s1, s2];
+          S2 = [s0*k_int, s1*k_int, s2*k_int];
+          q.correctAnswer = "3 sides prop.";
+          q.explanation = `All three corresponding sides have the same ratio (1:${k_int}).`;
+          break;
+        case 2: // Q3 (Easy): SAS - Integer scale, same orientation
+          S1 = [s0, s1, null]; A1 = [null, a1, null];
+          S2 = [s0*k_int, s1*k_int, null]; A2 = [null, a1, null];
+          q.correctAnswer = "ratio of 2 sides, inc. ∠";
+          q.explanation = `Two pairs of sides are proportional (1:${k_int}) and the included angles are equal.`;
+          break;
+        case 3: // Q4 (Easy Trap): Not Similar - Obvious wrong angle
+          A1 = [a0, a1, null];
+          A2 = [a0, a1 + (Math.floor(Math.random()*10)+5), null]; 
+          q.correctAnswer = "Not Similar";
+          q.explanation = "The corresponding angles are not equal.";
+          break;
+        case 4: // Q5 (Medium): AAA - Requires calculating 3rd angle
+          A1 = [a0, a1, null];
+          A2 = [null, a1, a2];
+          q.correctAnswer = "AAA";
+          q.explanation = `The third angle of the first triangle is 180° - ${a0}° - ${a1}° = ${a2}°. The angles match.`;
+          break;
+        case 5: // Q6 (Medium): SSS - Decimal scale + SCRAMBLED orientation
+          S1 = [s0, s1, s2];
+          S2 = [s0*k_dec, s1*k_dec, s2*k_dec];
+          rot2 = Math.floor(Math.random()*2) + 1; // Rotate by 1 or 2 positions
+          q.correctAnswer = "3 sides prop.";
+          q.explanation = `Despite being rotated, all three corresponding sides have the same ratio (1:${k_dec}).`;
+          break;
+        case 6: // Q7 (Medium Trap): Not Similar - SAS but angle NOT included
+          S1 = [s0, s1, null]; A1 = [null, a1, null]; // a1 is included between s0 & s1
+          S2 = [s0*k_int, s1*k_int, null]; A2 = [a1, null, null]; // a1 is NOT included
+          rot2 = Math.floor(Math.random()*3); // Random visually
+          q.correctAnswer = "Not Similar";
+          q.explanation = "The equal angles are NOT the included angles between the proportional sides.";
+          break;
+        case 7: // Q8 (Hard): SAS - Decimal + SCRAMBLED orientation
+          S1 = [s0, s1, null]; A1 = [null, a1, null];
+          S2 = [s0*k_dec, s1*k_dec, null]; A2 = [null, a1, null];
+          rot2 = Math.floor(Math.random()*2) + 1;
+          q.correctAnswer = "ratio of 2 sides, inc. ∠";
+          q.explanation = `Corresponding sides are proportional (1:${k_dec}) and the included angle (${a1}°) is equal.`;
+          break;
+        case 8: // Q9 (Hard Trap): Not Similar - SSS but one side ratio is broken
+          S1 = [s0, s1, s2];
+          let bad_s2 = (s2 * k_int) + (Math.random() > 0.5 ? 1 : -1);
+          if (bad_s2 <= 0) bad_s2 = s2 * k_int + 2;
+          S2 = [s0*k_int, s1*k_int, bad_s2];
+          rot2 = Math.floor(Math.random()*2) + 1;
+          q.correctAnswer = "Not Similar";
+          q.explanation = `Two pairs of sides have ratio 1:${k_int}, but the third pair does not match.`;
+          break;
+        case 9: // Q10 (Hard): AAA - 3rd Angle + SCRAMBLED orientation
+          A1 = [a0, null, a2];
+          A2 = [a0, a1, null];
+          rot2 = Math.floor(Math.random()*2) + 1;
+          q.correctAnswer = "AAA";
+          q.explanation = `Angles calculate to ${a0}°, ${a1}°, ${a2}°. All angles match regardless of orientation!`;
+          break;
+        default:
+          A1 = [a0, a1, null]; A2 = [a0, a1, null]; q.correctAnswer = "AAA"; q.explanation = "AAA";
+      }
+
+      // Helper to apply data with geometric rotation preserving relationships
+      const applyData = (target, A_arr, S_arr, rot) => {
+        const angKeys = ['top', 'left', 'right'];
+        const sideKeys = ['left', 'bottom', 'right'];
+        for(let i=0; i<3; i++) {
+           let targetIdx = (i + rot) % 3;
+           if (A_arr[i] !== null) target.angles[angKeys[targetIdx]] = A_arr[i];
+           if (S_arr[i] !== null) {
+              target.sides[sideKeys[targetIdx]] = Number.isInteger(S_arr[i]) ? S_arr[i] : S_arr[i].toFixed(1);
+           }
+        }
+      };
+
+      applyData(q.t1, A1, S1, rot1);
+      applyData(q.t2, A2, S2, rot2);
+
+      return q;
+    };
+
+
+    const TriangleDiagram = ({ data, color = "blue" }) => {
+      const { vertices, angles, sides } = data;
+      const strokeColor = color === 'blue' ? '#3b82f6' : '#8b5cf6';
+      
+      return (
+        <div className="relative w-full max-w-[220px] aspect-square flex items-center justify-center bg-white rounded-xl border-2 border-slate-100 shadow-sm">
+          <svg viewBox="0 0 200 200" className="w-full h-full drop-shadow-sm">
+            {/* Triangle Polygon */}
+            <polygon 
+              points="100,40 30,150 170,150" 
+              fill={`${strokeColor}10`} 
+              stroke={strokeColor} 
+              strokeWidth="3" 
+              strokeLinejoin="round"
+            />
+            
+            {/* Vertices Labels */}
+            <text x="100" y="25" fontSize="16" fontWeight="bold" textAnchor="middle" fill="#334155">{vertices[0]}</text>
+            <text x="15" y="160" fontSize="16" fontWeight="bold" textAnchor="middle" fill="#334155">{vertices[1]}</text>
+            <text x="185" y="160" fontSize="16" fontWeight="bold" textAnchor="middle" fill="#334155">{vertices[2]}</text>
+
+            {/* Angles Labels */}
+            {angles.top && (
+              <text x="100" y="65" fontSize="14" fill="#ef4444" textAnchor="middle">{angles.top}°</text>
+            )}
+            {angles.left && (
+              <text x="55" y="140" fontSize="14" fill="#ef4444" textAnchor="middle">{angles.left}°</text>
+            )}
+            {angles.right && (
+              <text x="145" y="140" fontSize="14" fill="#ef4444" textAnchor="middle">{angles.right}°</text>
+            )}
+
+            {/* Sides Labels */}
+            {sides.left && (
+               <text x="45" y="90" fontSize="15" fontWeight="bold" fill="#059669" textAnchor="middle" transform="rotate(-58 45 90)">{sides.left}</text>
+            )}
+            {sides.bottom && (
+               <text x="100" y="170" fontSize="15" fontWeight="bold" fill="#059669" textAnchor="middle">{sides.bottom}</text>
+            )}
+            {sides.right && (
+               <text x="155" y="90" fontSize="15" fontWeight="bold" fill="#059669" textAnchor="middle" transform="rotate(58 155 90)">{sides.right}</text>
+            )}
+          </svg>
+        </div>
+      );
+    };
+
+
+    function App() {
+      const [gameState, setGameState] = useState('setup'); // setup, playing, result
+      const [studentName, setStudentName] = useState('');
+      const [nameError, setNameError] = useState('');
+      const [sheetUrl, setSheetUrl] = useState('');
+      const [showSettings, setShowSettings] = useState(false);
+      
+      const [questions, setQuestions] = useState([]);
+      const [currentIndex, setCurrentIndex] = useState(0);
+      const [score, setScore] = useState(0);
+      const [feedback, setFeedback] = useState(null); // { isCorrect: boolean, correctAnswer: string, explanation: string }
+      const [saveStatus, setSaveStatus] = useState('idle'); // idle, saving, success, error
+
+      const TOTAL_QUESTIONS = 10;
+
+      const startGame = () => {
+        if (!studentName.trim()) {
+          setNameError("Please enter your name to start the challenge!");
+          return;
+        }
+        setNameError('');
+        // Generate progressively hard questions (Level 0 up to 9)
+        const generated = Array.from({ length: TOTAL_QUESTIONS }, (_, i) => generateQuestion(i));
+        setQuestions(generated);
+        setCurrentIndex(0);
+        setScore(0);
+        setFeedback(null);
+        setSaveStatus('idle');
+        setGameState('playing');
+      };
+
+      const handleAnswer = (selectedCondition) => {
+        if (feedback) return; // Prevent double clicking
+
+        const currentQ = questions[currentIndex];
+        const isCorrect = selectedCondition === currentQ.correctAnswer;
+
+        if (isCorrect) setScore(s => s + 1);
+
+        setFeedback({
+          isCorrect,
+          correctAnswer: currentQ.correctAnswer,
+          explanation: currentQ.explanation
+        });
+
+        setTimeout(() => {
+          if (currentIndex < TOTAL_QUESTIONS - 1) {
+            setCurrentIndex(i => i + 1);
+            setFeedback(null);
+          } else {
+            finishGame(score + (isCorrect ? 1 : 0));
+          }
+        }, 2500);
+      };
+
+      const finishGame = async (finalScore) => {
+        setGameState('result');
+        if (!sheetUrl) {
+          setSaveStatus('no_url');
+          return;
+        }
+
+        setSaveStatus('saving');
+        try {
+          const response = await fetch(sheetUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              name: studentName,
+              score: finalScore,
+              total: TOTAL_QUESTIONS
+            })
+          });
+          setSaveStatus('success');
+        } catch (error) {
+          console.error("Error saving to sheets:", error);
+          setSaveStatus('error');
+        }
+      };
+
+      const appsScriptCode = `function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    // Initialize headers if empty
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Timestamp", "Student Name", "Score", "Total"]);
+    }
+    
+    var data = JSON.parse(e.postData.contents);
+    sheet.appendRow([new Date(), data.name, data.score, data.total]);
+    
+    return ContentService.createTextOutput(JSON.stringify({"status": "success"}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(error) {
+    return ContentService.createTextOutput(JSON.stringify({"status": "error", "message": error.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+      return (
+        <div className="min-h-screen flex flex-col justify-between">
+          <div>
+            {/* Header */}
+            <header className="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                   <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[10px] border-b-white"></div>
+                </div>
+                <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
+                  Similar Triangles Mastery
+                </h1>
+              </div>
+              {gameState === 'setup' && (
+                <button 
+                  onClick={() => setShowSettings(!showSettings)}
+                  className="p-2 text-slate-500 hover:bg-slate-100 rounded-full transition-colors flex items-center gap-2 text-sm font-medium"
+                >
+                  {/* Settings Icon SVG */}
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span className="hidden sm:inline">Teacher Setup</span>
+                </button>
+              )}
+            </header>
+
+            <main className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
+              
+              {}
+              {gameState === 'setup' && (
+                <div className="max-w-md mx-auto mt-10 bg-white p-8 rounded-2xl shadow-xl border border-slate-100">
+                  <h2 className="text-2xl font-bold text-slate-800 mb-2">Welcome, Student! 👋</h2>
+                  <p className="text-slate-500 mb-8">Test your knowledge on the conditions for similar triangles. Get ready! The levels will get progressively harder.</p>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">Your Name</label>
+                      <input 
+                        type="text" 
+                        value={studentName}
+                        onChange={(e) => {
+                          setStudentName(e.target.value);
+                          if(e.target.value.trim()) setNameError('');
+                        }}
+                        placeholder="e.g. Chan Tai Man"
+                        className={`w-full px-4 py-3 rounded-xl border ${nameError ? 'border-red-400 bg-red-50' : 'border-slate-200'} focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all`}
+                        onKeyDown={(e) => e.key === 'Enter' && startGame()}
+                      />
+                      {nameError && (
+                        <p className="text-red-500 text-sm mt-2 font-medium animation-slide-up">{nameError}</p>
+                      )}
+                    </div>
+                    
+                    <button 
+                      onClick={startGame}
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all transform active:scale-95 flex justify-center items-center gap-2"
+                    >
+                      Play Game
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TEACHER SETTINGS MODAL */}
+              {gameState === 'setup' && showSettings && (
+                <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                  <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                    <div className="p-6 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white">
+                      <h3 className="text-xl font-bold flex items-center gap-2">Google Sheets Integration</h3>
+                      <button onClick={() => setShowSettings(false)} className="text-slate-400 hover:text-slate-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                      </button>
+                    </div>
+                    <div className="p-6 space-y-6">
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-2">Google Apps Script Web App URL</label>
+                        <input 
+                          type="text" 
+                          value={sheetUrl}
+                          onChange={(e) => setSheetUrl(e.target.value)}
+                          placeholder="https://script.google.com/macros/s/.../exec"
+                          className="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm"
+                        />
+                        <p className="text-xs text-slate-500 mt-2">Paste your deployed Web App URL here to collect student scores. Leave blank to play without saving.</p>
+                      </div>
+                      
+                      <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <h4 className="font-bold text-slate-800 mb-2">How to Setup (For Teachers):</h4>
+                        <ol className="list-decimal pl-5 text-sm text-slate-600 space-y-2">
+                          <li>Create a new <a href="https://sheets.new" target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">Google Sheet</a>.</li>
+                          <li>Go to <strong>Extensions &gt; Apps Script</strong>.</li>
+                          <li>Paste the code below into the script editor and save.</li>
+                          <li>Click <strong>Deploy &gt; New deployment</strong>.</li>
+                          <li>Select type <strong>Web App</strong>.</li>
+                          <li>Set "Execute as" to <strong>Me</strong> and "Who has access" to <strong>Anyone</strong>.</li>
+                          <li>Copy the Web App URL and paste it in the setup box above.</li>
+                        </ol>
+                        
+                        <div className="mt-4 relative">
+                          <textarea 
+                            readOnly 
+                            value={appsScriptCode}
+                            className="w-full h-40 p-4 bg-slate-800 text-slate-100 font-mono text-xs rounded-lg outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {}
+              {gameState === 'playing' && questions.length > 0 && (
+                <div className="max-w-4xl mx-auto animation-fade-in">
+                  {/* Progress Bar */}
+                  <div className="mb-8">
+                    <div className="flex justify-between items-end mb-2">
+                      <span className="text-sm font-bold text-slate-500 uppercase tracking-wider">Level {currentIndex + 1} of {TOTAL_QUESTIONS}</span>
+                      <span className="text-lg font-bold text-blue-600">Score: {score}</span>
+                    </div>
+                    <div className="w-full bg-slate-200 rounded-full h-2.5">
+                      <div className="bg-blue-600 h-2.5 rounded-full transition-all duration-500 ease-out" style={{ width: `${((currentIndex) / TOTAL_QUESTIONS) * 100}%` }}></div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-6 sm:p-10 mb-8">
+                    <h2 className="text-xl sm:text-2xl font-bold text-center text-slate-800 mb-8">
+                      Are these two triangles similar? <br className="hidden sm:block"/>If so, by what condition?
+                    </h2>
+                    
+                    {/* Diagrams */}
+                    <div className="flex flex-col sm:flex-row justify-center items-center gap-8 sm:gap-16 mb-10">
+                      <div className="flex flex-col items-center">
+                        <TriangleDiagram data={questions[currentIndex].t1} color="blue" />
+                        <span className="mt-4 font-semibold text-slate-500">Δ{questions[currentIndex].t1.vertices.join('')}</span>
+                      </div>
+                      <div className="flex flex-col items-center">
+                        <TriangleDiagram data={questions[currentIndex].t2} color="purple" />
+                        <span className="mt-4 font-semibold text-slate-500">Δ{questions[currentIndex].t2.vertices.join('')}</span>
+                      </div>
+                    </div>
+                    <p className="text-center text-xs text-slate-400 mb-8 italic">Note: Diagrams are not drawn to scale.</p>
+
+                    {/* Options Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {CONDITIONS.map((cond) => {
+                        let btnStateClass = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-700 hover:border-blue-300";
+                        let Icon = null;
+
+                        if (feedback) {
+                          if (cond === questions[currentIndex].correctAnswer) {
+                            btnStateClass = "bg-green-50 border-green-500 text-green-800 shadow-md transform scale-[1.02]";
+                            Icon = (
+                              <svg className="text-green-500 w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="9 11 12 14 22 4"></polyline>
+                              </svg>
+                            );
+                          } else if (cond !== questions[currentIndex].correctAnswer && !feedback.isCorrect) {
+                             btnStateClass = "bg-red-50 border-red-200 text-red-400 opacity-50";
+                          } else {
+                             btnStateClass = "bg-slate-50 border-slate-200 text-slate-400 opacity-50";
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={cond}
+                            onClick={() => handleAnswer(cond)}
+                            disabled={!!feedback}
+                            className={`relative flex items-center justify-between p-4 sm:p-5 rounded-2xl border-2 font-semibold text-left transition-all duration-200 ${btnStateClass}`}
+                          >
+                            <span className="text-lg">{cond}</span>
+                            {Icon && <span>{Icon}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Feedback Message */}
+                    {feedback && (
+                      <div className={`mt-6 p-4 rounded-xl text-center animation-slide-up ${feedback.isCorrect ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                        <p className="font-bold text-lg mb-1">{feedback.isCorrect ? 'Excellent!' : 'Not quite!'}</p>
+                        <p className="opacity-90">{feedback.explanation}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {}
+              {gameState === 'result' && (
+                <div className="max-w-md mx-auto mt-10 bg-white p-8 rounded-3xl shadow-xl border border-slate-100 text-center animation-fade-in">
+                  <div className="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                     <span className="text-4xl">🏆</span>
+                  </div>
+                  <h2 className="text-3xl font-bold text-slate-800 mb-2">Great job, {studentName}!</h2>
+                  <p className="text-slate-500 mb-8">You've completed the Similar Triangles test.</p>
+                  
+                  <div className="bg-slate-50 rounded-2xl p-6 mb-8 border border-slate-100">
+                    <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Final Score</p>
+                    <div className="text-5xl font-black text-blue-600">
+                      {score} <span className="text-2xl text-slate-300">/ {TOTAL_QUESTIONS}</span>
+                    </div>
+                  </div>
+
+                  {/* Save Status Banner */}
+                  <div className="mb-8">
+                    {saveStatus === 'saving' && (
+                      <p className="flex items-center justify-center gap-2 text-blue-600 font-medium">
+                        <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                        Saving to Google Sheets...
+                      </p>
+                    )}
+                    {saveStatus === 'success' && (
+                      <p className="flex items-center justify-center gap-2 text-green-600 font-medium bg-green-50 p-3 rounded-lg">
+                        Score saved successfully!
+                      </p>
+                    )}
+                    {saveStatus === 'error' && (
+                      <p className="flex items-center justify-center gap-2 text-red-500 font-medium bg-red-50 p-3 rounded-lg text-sm">
+                        Couldn't save to sheets. Check teacher settings.
+                      </p>
+                    )}
+                    {saveStatus === 'no_url' && (
+                      <p className="text-slate-400 text-sm italic">
+                        Note: Score was not saved because no Google Sheet URL was provided by the teacher.
+                      </p>
+                    )}
+                  </div>
+
+                  <button 
+                    onClick={() => setGameState('setup')}
+                    className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl transition-all transform active:scale-95"
+                  >
+                    Play Again
+                  </button>
+                </div>
+              )}
+
+            </main>
+          </div>
+
+          <footer className="py-6 text-center text-xs text-slate-400">
+            Similar Triangles Mastery S2 Math Curriculum Tool &copy; 2026
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
